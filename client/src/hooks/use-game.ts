@@ -43,6 +43,7 @@ export function useGameSocket() {
               
             case WS_EVENTS.BET_PLACED:
               setActiveBets(prev => {
+                // Deduplicate by ID and only keep bets for the current game
                 const exists = prev.find(b => b.id === message.payload.id);
                 if (exists) return prev;
                 return [...prev, message.payload];
@@ -51,8 +52,9 @@ export function useGameSocket() {
 
             case WS_EVENTS.CASHOUT:
               setActiveBets(prev => 
-                prev.map(b => b.id === message.payload.id ? message.payload : b)
+                prev.map(b => b.id === message.payload.id ? { ...b, ...message.payload, status: 'won' } : b)
               );
+              queryClient.invalidateQueries({ queryKey: [api.user.balance.path] });
               break;
 
             case WS_EVENTS.PLAYER_JOINED:

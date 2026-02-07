@@ -51,6 +51,7 @@ export function Sidebar({ bets }: SidebarProps) {
               >
                 <div className="flex items-center gap-3">
                   <Avatar className="w-8 h-8 border border-white/10">
+                    <AvatarImage src={bet.avatar} />
                     <AvatarFallback className="text-xs bg-muted text-muted-foreground">
                       {bet.username?.substring(0, 2).toUpperCase() || "??"}
                     </AvatarFallback>

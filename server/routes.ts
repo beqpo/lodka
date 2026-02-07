@@ -75,6 +75,14 @@ export async function registerRoutes(
         autoCashout: input.autoCashout,
         status: 'active'
       });
+
+      // Broadcast bet to all clients
+      const userFull = await storage.getUser(userId);
+      gameEngine.broadcast(WS_EVENTS.BET_PLACED, { 
+        ...bet,
+        username: userFull?.firstName || "You",
+        avatar: userFull?.profileImageUrl
+      });
       
       res.status(201).json(bet);
     } catch (err) {
@@ -110,8 +118,18 @@ export async function registerRoutes(
       // Update bet
       const updatedBet = await storage.cashOutBet(bet.id, currentMultiplier, profit);
       
-      // Add balance (profit includes original stake in this simple model? No, usually profit = total - stake. But here we just add total back to wallet)
+      // Add balance
       await storage.updateBalance(user.claims.sub, profit);
+
+      // Broadcast cashout
+      const userFull = await storage.getUser(user.claims.sub);
+      gameEngine.broadcast(WS_EVENTS.CASHOUT, {
+        id: updatedBet.id,
+        userId: user.claims.sub,
+        username: userFull?.firstName || "You",
+        multiplier: currentMultiplier,
+        profit
+      });
       
       res.json(updatedBet);
     } catch (err) {

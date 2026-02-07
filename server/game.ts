@@ -174,15 +174,24 @@ export class GameEngine {
     } else {
       // Check auto-cashouts
       if (this.currentGame) {
-        // Optimization: In a real app, do this in DB or memory efficiently.
-        // For MVP, we'll rely on client requests or check DB every tick (slow).
-        // Let's iterate active bets in memory if we had them, or just let DB handle explicit cashouts.
-        // For auto-cashout, we really should check.
-        // Let's fetch active bets for this game.
-        // This is heavy for every 100ms. 
-        // Better: Fetch active bets once at start of flying, store in memory.
-        // Skipping auto-cashout implementation detail for tick loop for simplicity unless vital.
-        // User requirements mentions "Auto-Cashout" input.
+        const bets = await storage.getBetsForGame(this.currentGame.id);
+        for (const bet of bets) {
+          if (bet.status === 'active' && bet.autoCashout && this.multiplier >= bet.autoCashout) {
+            const profit = Math.floor(bet.amount * bet.autoCashout);
+            await storage.cashOutBet(bet.id, bet.autoCashout, profit);
+            await storage.updateBalance(bet.userId, profit);
+            
+            // Broadcast cashout
+            const user = await storage.getUser(bet.userId);
+            this.broadcast(WS_EVENTS.CASHOUT, {
+              id: bet.id,
+              userId: bet.userId,
+              username: user?.firstName || "Player",
+              multiplier: bet.autoCashout,
+              profit
+            });
+          }
+        }
       }
       
       this.broadcast(WS_EVENTS.GAME_STATE, this.getState());
