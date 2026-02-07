@@ -53,6 +53,11 @@ export class DatabaseStorage implements IStorage {
   // Wallet
   async getWallet(userId: string): Promise<Wallet | undefined> {
     const [wallet] = await db.select().from(wallets).where(eq(wallets.userId, userId));
+    if (!wallet) {
+      // Create wallet if it doesn't exist for a real user
+      const [newWallet] = await db.insert(wallets).values({ userId, balance: 100000 }).returning();
+      return newWallet;
+    }
     return wallet;
   }
 

@@ -40,11 +40,8 @@ export async function registerRoutes(
   app.get(api.user.balance.path, async (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
     const user = req.user as any;
-    let wallet = await storage.getWallet(user.claims.sub);
-    if (!wallet) {
-      wallet = await storage.createWallet(user.claims.sub);
-    }
-    res.json({ balance: wallet.balance });
+    const wallet = await storage.getWallet(user.claims.sub);
+    res.json({ balance: wallet?.balance ?? 0 });
   });
 
   // Place Bet

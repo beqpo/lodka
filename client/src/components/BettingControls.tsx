@@ -36,8 +36,12 @@ export function BettingControls({ gameState, activeBets }: BettingControlsProps)
   const handleDouble = () => setAmount((prev) => (Number(prev) * 2).toString());
 
   const onBet = () => {
+    const betAmount = Math.floor(Number(amount) * 100);
+    if (isNaN(betAmount) || betAmount <= 0) {
+      return;
+    }
     placeBet.mutate({
-      amount: Number(amount) * 100, // Convert to cents if backend expects it, or keep as is. Schema says integer. Assuming cents? Let's check schema comments. "In cents/units".
+      amount: betAmount,
       autoCashout: autoCashoutEnabled ? Number(autoCashoutValue) : undefined
     });
   };
