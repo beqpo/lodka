@@ -1,16 +1,123 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import { WebSocketServer } from 'ws';
 import { storage } from "./storage";
+import { api } from "@shared/routes";
+import { WS_EVENTS } from "@shared/schema";
+import { gameEngine } from "./game";
+import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
+import { z } from "zod";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  // Setup Auth FIRST
+  await setupAuth(app);
+  registerAuthRoutes(app);
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Setup WebSocket
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  gameEngine.setWss(wss);
+  
+  wss.on('connection', (ws) => {
+    ws.send(JSON.stringify({ type: WS_EVENTS.GAME_STATE, payload: gameEngine.getState() }));
+  });
+
+  // === API ROUTES ===
+  
+  // Game State
+  app.get(api.games.current.path, (req, res) => {
+    res.json(gameEngine.getState());
+  });
+
+  app.get(api.games.history.path, async (req, res) => {
+    const history = await storage.getGameHistory();
+    res.json(history);
+  });
+
+  // User Balance
+  app.get(api.user.balance.path, async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
+    const user = req.user as any;
+    let wallet = await storage.getWallet(user.claims.sub);
+    if (!wallet) {
+      wallet = await storage.createWallet(user.claims.sub);
+    }
+    res.json({ balance: wallet.balance });
+  });
+
+  // Place Bet
+  app.post(api.games.bet.path, async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
+    
+    if (gameEngine.getStatus() !== 'waiting') {
+      return res.status(400).json({ message: "Game is active, cannot bet" });
+    }
+    
+    try {
+      const input = api.games.bet.input.parse(req.body);
+      const user = req.user as any;
+      const userId = user.claims.sub;
+      
+      const wallet = await storage.getWallet(userId);
+      if (!wallet || wallet.balance < input.amount) {
+        return res.status(400).json({ message: "Insufficient funds" });
+      }
+
+      // Deduct balance
+      await storage.updateBalance(userId, -input.amount);
+      
+      const bet = await storage.placeBet({
+        userId,
+        gameId: gameEngine.getCurrentGameId()!,
+        amount: input.amount,
+        autoCashout: input.autoCashout,
+        status: 'active'
+      });
+      
+      res.status(201).json(bet);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        res.status(400).json({ message: err.errors[0].message });
+      } else {
+        res.status(500).json({ message: "Internal server error" });
+      }
+    }
+  });
+
+  // Cashout
+  app.post(api.games.cashout.path, async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
+    
+    if (gameEngine.getStatus() !== 'flying') {
+      return res.status(400).json({ message: "Cannot cashout now" });
+    }
+    
+    try {
+      const input = api.games.cashout.input.parse(req.body);
+      const user = req.user as any;
+      
+      const bet = await storage.getUserBetForGame(user.claims.sub, input.gameId);
+      
+      if (!bet || bet.status !== 'active') {
+        return res.status(400).json({ message: "No active bet found" });
+      }
+      
+      const currentMultiplier = gameEngine.getMultiplier();
+      const profit = Math.floor(bet.amount * currentMultiplier); // Total return
+      
+      // Update bet
+      const updatedBet = await storage.cashOutBet(bet.id, currentMultiplier, profit);
+      
+      // Add balance (profit includes original stake in this simple model? No, usually profit = total - stake. But here we just add total back to wallet)
+      await storage.updateBalance(user.claims.sub, profit);
+      
+      res.json(updatedBet);
+    } catch (err) {
+      res.status(500).json({ message: "Internal Error" });
+    }
+  });
 
   return httpServer;
 }
