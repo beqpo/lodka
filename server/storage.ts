@@ -1,17 +1,17 @@
 import { db } from "./db";
 import {
   users, games, bets, wallets,
-  type User, type InsertUser,
-  type Game, type Bet, type InsertBet,
+  type User, type InsertBet,
   type Wallet
 } from "@shared/schema";
+import { type UpsertUser } from "@shared/models/auth";
 import { eq, desc, and } from "drizzle-orm";
 
 export interface IStorage {
   // Auth
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  createUser(user: UpsertUser): Promise<User>;
   
   // Wallet
   getWallet(userId: string): Promise<Wallet | undefined>;
@@ -45,7 +45,7 @@ export class DatabaseStorage implements IStorage {
     return undefined; 
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
+  async createUser(insertUser: UpsertUser): Promise<User> {
     const [user] = await db.insert(users).values(insertUser).returning();
     return user;
   }
@@ -84,29 +84,29 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Games
-  async createGame(game: any): Promise<Game> {
+  async createGame(game: any): Promise<any> {
     const [newGame] = await db.insert(games).values(game).returning();
     return newGame;
   }
 
-  async getGame(id: number): Promise<Game | undefined> {
+  async getGame(id: number): Promise<any | undefined> {
     const [game] = await db.select().from(games).where(eq(games.id, id));
     return game;
   }
 
-  async getLastGame(): Promise<Game | undefined> {
+  async getLastGame(): Promise<any | undefined> {
     const [game] = await db.select().from(games).orderBy(desc(games.id)).limit(1);
     return game;
   }
 
-  async getGameHistory(limit: number = 20): Promise<Game[]> {
+  async getGameHistory(limit: number = 20): Promise<any[]> {
     return await db.select().from(games)
       .where(eq(games.status, 'crashed'))
       .orderBy(desc(games.id))
       .limit(limit);
   }
 
-  async updateGameStatus(id: number, status: string, crashPoint?: number, crashedAt?: Date): Promise<Game> {
+  async updateGameStatus(id: number, status: string, crashPoint?: number, crashedAt?: Date): Promise<any> {
     const [game] = await db.update(games)
       .set({ status, crashPoint, crashedAt })
       .where(eq(games.id, id))
