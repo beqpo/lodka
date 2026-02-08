@@ -39,6 +39,10 @@ export class GameEngine {
     });
   }
 
+  public emit(type: string, payload: any) {
+    this.broadcast(type, payload);
+  }
+
   async init() {
     // Check if there's an unfinished game in DB? 
     // For MVP, just start fresh.
@@ -85,7 +89,9 @@ export class GameEngine {
       startTime: new Date(),
     });
     
-    console.log(`[Game] Started Waiting. Next game ID: ${this.currentGame.id}. Crash Point: ${this.crashPoint}x`);
+    if (this.currentGame) {
+      console.log(`[Game] Started Waiting. Next game ID: ${this.currentGame.id}. Crash Point: ${this.crashPoint}x`);
+    }
     
     this.broadcast(WS_EVENTS.GAME_STATE, this.getState());
     
@@ -130,13 +136,14 @@ export class GameEngine {
       const autoCashout = 1 + (Math.random() * 5); // 1.00x - 6.00x target (random)
       
       try {
+        if (!this.currentGame) continue;
         await storage.placeBet({
           userId: botId,
-          gameId: this.currentGame!.id,
+          gameId: this.currentGame.id,
           amount,
           autoCashout: parseFloat(autoCashout.toFixed(2)),
           status: 'active'
-        });
+        } as any);
         
         // Broadcast bet
         this.broadcast(WS_EVENTS.BET_PLACED, { 
@@ -177,8 +184,9 @@ export class GameEngine {
         const bets = await storage.getBetsForGame(this.currentGame.id);
         for (const bet of bets) {
           if (bet.status === 'active' && bet.autoCashout && this.multiplier >= bet.autoCashout) {
-            const profit = Math.floor(bet.amount * bet.autoCashout);
-            await storage.cashOutBet(bet.id, bet.autoCashout, profit);
+            const roundedMultiplier = Number(bet.autoCashout.toFixed(2));
+            const profit = Math.floor(bet.amount * roundedMultiplier);
+            await storage.cashOutBet(bet.id, roundedMultiplier, profit);
             await storage.updateBalance(bet.userId, profit);
             
             // Broadcast cashout
@@ -187,7 +195,7 @@ export class GameEngine {
               id: bet.id,
               userId: bet.userId,
               username: user?.firstName || (bet.userId.startsWith('bot_') ? bet.userId.replace('bot_', '') : "Player"),
-              multiplier: bet.autoCashout,
+              multiplier: roundedMultiplier,
               profit
             });
           }

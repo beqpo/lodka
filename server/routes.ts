@@ -58,28 +58,28 @@ export async function registerRoutes(
       const userId = user.claims.sub;
       
       const wallet = await storage.getWallet(userId);
-      // amount in input is already normalized from frontend (which used to multiply by 100)
-      // We want to store everything in cents (cents = display units * 100)
-      const amountInCents = Math.floor(input.amount * 100);
+      // We are moving to 1:1 units as requested by user.
+      // 30000 balance, place bet 5000 -> 25000 left.
+      const amount = Math.floor(input.amount);
       
-      if (!wallet || wallet.balance < amountInCents) {
-        return res.status(400).json({ message: `Insufficient funds. Your balance: ${wallet?.balance ? wallet.balance / 100 : 0}, Bet: ${input.amount}` });
+      if (!wallet || wallet.balance < amount) {
+        return res.status(400).json({ message: `Insufficient funds. Your balance: ${wallet?.balance ?? 0}, Bet: ${amount}` });
       }
 
       // Deduct balance
-      await storage.updateBalance(userId, -amountInCents);
+      await storage.updateBalance(userId, -amount);
       
       const bet = await storage.placeBet({
         userId,
         gameId: gameEngine.getCurrentGameId()!,
-        amount: amountInCents,
+        amount,
         autoCashout: input.autoCashout,
         status: 'active'
-      });
+      } as any);
 
       // Broadcast bet to all clients
       const userFull = await storage.getUser(userId);
-      gameEngine.broadcast(WS_EVENTS.BET_PLACED, { 
+      gameEngine.emit(WS_EVENTS.BET_PLACED, { 
         ...bet,
         username: userFull?.firstName || "You",
         avatar: userFull?.profileImageUrl
@@ -113,8 +113,8 @@ export async function registerRoutes(
         return res.status(400).json({ message: "No active bet found" });
       }
       
-      const currentMultiplier = gameEngine.getMultiplier();
-      const profit = Math.floor(bet.amount * currentMultiplier); // Total return (cents)
+      const currentMultiplier = Number(gameEngine.getMultiplier().toFixed(2));
+      const profit = Math.floor(bet.amount * currentMultiplier); // Total return (1:1 units)
       
       // Update bet
       const updatedBet = await storage.cashOutBet(bet.id, currentMultiplier, profit);
@@ -124,7 +124,7 @@ export async function registerRoutes(
 
       // Broadcast cashout
       const userFull = await storage.getUser(user.claims.sub);
-      gameEngine.broadcast(WS_EVENTS.CASHOUT, {
+      gameEngine.emit(WS_EVENTS.CASHOUT, {
         id: updatedBet.id,
         userId: user.claims.sub,
         username: userFull?.firstName || "You",
