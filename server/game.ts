@@ -186,7 +186,7 @@ export class GameEngine {
             this.broadcast(WS_EVENTS.CASHOUT, {
               id: bet.id,
               userId: bet.userId,
-              username: user?.firstName || "Player",
+              username: user?.firstName || (bet.userId.startsWith('bot_') ? bet.userId.replace('bot_', '') : "Player"),
               multiplier: bet.autoCashout,
               profit
             });

@@ -36,7 +36,7 @@ export function BettingControls({ gameState, activeBets }: BettingControlsProps)
   const handleDouble = () => setAmount((prev) => (Number(prev) * 2).toString());
 
   const onBet = () => {
-    const betAmount = Math.floor(Number(amount) * 100);
+    const betAmount = Number(amount);
     if (isNaN(betAmount) || betAmount <= 0) {
       return;
     }
@@ -66,16 +66,18 @@ export function BettingControls({ gameState, activeBets }: BettingControlsProps)
     }
     
     if (isFlying) {
-      if (myBet) return { 
-        text: `CASHOUT ${(myBet.amount * gameState!.multiplier).toFixed(0)}`, 
-        disabled: cashout.isPending, 
-        action: onCashout,
-        variant: "warning" as const // Need to map this
-      };
+      if (myBet) {
+        const currentProfit = (myBet.amount * gameState!.multiplier) / 100;
+        return { 
+          text: `CASHOUT ${currentProfit.toFixed(2)}`, 
+          disabled: cashout.isPending, 
+          action: onCashout,
+          variant: "warning" as const 
+        };
+      }
       return { text: "WAIT FOR NEXT ROUND", disabled: true, action: () => {}, variant: "secondary" as const };
     }
 
-    // Crashed
     return { text: "CRASHED", disabled: true, action: () => {}, variant: "destructive" as const };
   };
 
@@ -86,7 +88,7 @@ export function BettingControls({ gameState, activeBets }: BettingControlsProps)
       <div className="space-y-4">
         <div className="flex justify-between items-center text-sm font-medium text-muted-foreground">
           <span className="flex items-center gap-2"><Coins className="w-4 h-4 text-primary" /> Bet Amount</span>
-          <span>Balance: {balanceData?.balance ?? 0}</span>
+          <span>Balance: {(balanceData?.balance ?? 0) / 100}</span>
         </div>
         
         <div className="flex gap-2">

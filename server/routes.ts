@@ -58,17 +58,21 @@ export async function registerRoutes(
       const userId = user.claims.sub;
       
       const wallet = await storage.getWallet(userId);
-      if (!wallet || wallet.balance < input.amount) {
-        return res.status(400).json({ message: "Insufficient funds" });
+      // amount in input is already normalized from frontend (which used to multiply by 100)
+      // We want to store everything in cents (cents = display units * 100)
+      const amountInCents = Math.floor(input.amount * 100);
+      
+      if (!wallet || wallet.balance < amountInCents) {
+        return res.status(400).json({ message: `Insufficient funds. Your balance: ${wallet?.balance ? wallet.balance / 100 : 0}, Bet: ${input.amount}` });
       }
 
       // Deduct balance
-      await storage.updateBalance(userId, -input.amount);
+      await storage.updateBalance(userId, -amountInCents);
       
       const bet = await storage.placeBet({
         userId,
         gameId: gameEngine.getCurrentGameId()!,
-        amount: input.amount,
+        amount: amountInCents,
         autoCashout: input.autoCashout,
         status: 'active'
       });
@@ -110,7 +114,7 @@ export async function registerRoutes(
       }
       
       const currentMultiplier = gameEngine.getMultiplier();
-      const profit = Math.floor(bet.amount * currentMultiplier); // Total return
+      const profit = Math.floor(bet.amount * currentMultiplier); // Total return (cents)
       
       // Update bet
       const updatedBet = await storage.cashOutBet(bet.id, currentMultiplier, profit);
