@@ -12,12 +12,11 @@ export function GameCanvas({ gameState }: GameCanvasProps) {
   // Animation Refs
   const animationFrameRef = useRef<number>();
   const bubblesRef = useRef<{ x: number; y: number; speed: number; size: number }[]>([]);
+  const trailParticlesRef = useRef<{ x: number; y: number; size: number; alpha: number; speed: number }[]>([]);
   const startTimeRef = useRef<number>(0);
   
   // Game constants
   const SUB_COLOR = "#f1c40f";
-  const TRAIL_COLOR = "rgba(241, 196, 15, 0.3)";
-  const GRID_COLOR = "rgba(255, 255, 255, 0.05)";
   const EXPLOSION_COLOR = "#e74c3c";
 
   // Initialize bubbles
@@ -27,7 +26,7 @@ export function GameCanvas({ gameState }: GameCanvasProps) {
     
     bubblesRef.current = Array.from({ length: 50 }).map(() => ({
       x: Math.random() * width,
-      y: Math.random() * height + height, // Start below
+      y: Math.random() * height + height,
       speed: 0.5 + Math.random() * 1.5,
       size: 1 + Math.random() * 3
     }));
@@ -37,11 +36,9 @@ export function GameCanvas({ gameState }: GameCanvasProps) {
     const canvas = canvasRef.current;
     if (!canvas || !containerRef.current) return;
 
-    // Resize handler
     const resizeCanvas = () => {
       if (containerRef.current && canvas) {
         const { width, height } = containerRef.current.getBoundingClientRect();
-        // Handle high DPI displays
         const dpr = window.devicePixelRatio || 1;
         canvas.width = width * dpr;
         canvas.height = height * dpr;
@@ -65,7 +62,6 @@ export function GameCanvas({ gameState }: GameCanvasProps) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Reset start time on new game
     if (gameState?.status === "flying" && !startTimeRef.current) {
       startTimeRef.current = Date.now();
     }
@@ -74,48 +70,65 @@ export function GameCanvas({ gameState }: GameCanvasProps) {
     }
 
     const render = () => {
-      const width = canvas.width / (window.devicePixelRatio || 1);
-      const height = canvas.height / (window.devicePixelRatio || 1);
+      const dpr = window.devicePixelRatio || 1;
+      const width = canvas.width / dpr;
+      const height = canvas.height / dpr;
       
-      // Clear
       ctx.clearRect(0, 0, width, height);
+
+      const t = startTimeRef.current ? (Date.now() - startTimeRef.current) / 1000 : 0;
+      const maxTime = 10; 
+      const progressX = (t % maxTime) / maxTime; 
+      
+      const subX = 50 + (width - 100) * progressX;
+      const subY = 50 + (height - 100) * progressX * 0.8;
 
       // 1. Draw Background Bubbles
       ctx.fillStyle = "rgba(100, 200, 255, 0.1)";
       bubblesRef.current.forEach(bubble => {
-        bubble.y -= bubble.speed * (gameState?.status === "flying" ? 2 : 0.5); // Move faster when flying
-        if (bubble.y < -10) bubble.y = height + 10; // Reset
+        bubble.y -= bubble.speed * (gameState?.status === "flying" ? 2 : 0.5);
+        if (bubble.y < -10) bubble.y = height + 10;
         
         ctx.beginPath();
         ctx.arc(bubble.x, bubble.y, bubble.size, 0, Math.PI * 2);
         ctx.fill();
       });
 
-      // 2. Draw Grid (Parallax effect optional)
-      ctx.strokeStyle = GRID_COLOR;
-      ctx.lineWidth = 1;
-      
-      // Vertical lines
-      for (let x = 0; x <= width; x += 50) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-        ctx.stroke();
-      }
-      
-      // Horizontal lines
-      for (let y = 0; y <= height; y += 50) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-        ctx.stroke();
+      // 2. Trail logic
+      if (gameState?.status === "flying") {
+        if (Math.random() > 0.3) {
+          trailParticlesRef.current.push({
+            x: subX - 20,
+            y: subY,
+            size: 2 + Math.random() * 5,
+            alpha: 0.6,
+            speed: 0.5 + Math.random() * 1
+          });
+        }
       }
 
-      // 3. Draw Game State
+      trailParticlesRef.current = trailParticlesRef.current.filter(p => p.alpha > 0);
+      trailParticlesRef.current.forEach(p => {
+        p.y -= p.speed;
+        p.x -= 1;
+        p.alpha -= 0.01;
+        
+        ctx.save();
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(173, 216, 230, ${p.alpha})`;
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha * 0.8})`;
+        ctx.arc(p.x - p.size * 0.3, p.y - p.size * 0.3, p.size * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
       if (!gameState) return;
 
       if (gameState.status === "waiting") {
-        // Draw centered countdown or waiting text
         ctx.fillStyle = "#fff";
         ctx.font = "bold 24px Rajdhani";
         ctx.textAlign = "center";
@@ -128,46 +141,11 @@ export function GameCanvas({ gameState }: GameCanvasProps) {
           ctx.fillText(gameState.timeLeft.toFixed(1) + "s", width / 2, height / 2 + 30);
         }
 
-        // Draw static sub at start position
         drawSubmarine(ctx, 50, 50, 0);
       }
       else if (gameState.status === "flying" || gameState.status === "crashed") {
-        // Calculate position based on multiplier/time
-        // Logarithmic scale usually: x = time, y = multiplier curve
-        // Simple visualization: move down-right
-        
-        // Progress 0 to 1 based on multiplier growth (visual only)
-        // Let's make it look like it's diving deeper
-        const t = (Date.now() - (new Date(gameState.startTime || Date.now()).getTime())) / 1000;
-        
-        // Curve: X linear, Y exponential-ish
-        // We clamp it to canvas bounds for the visual "viewport"
-        const maxTime = 10; // Seconds to cross screen width approximately
-        const progressX = (t % maxTime) / maxTime; 
-        
-        let x = 50 + (width - 100) * progressX;
-        let y = 50 + (height - 100) * progressX * 0.8; // Move down-right
-
-        // If crashed, stop at last position (simplification: we just freeze rendering at crash state ideally)
         if (gameState.status === "crashed") {
-           // Shake effect applied via CSS on container, so we just draw static here
-        }
-
-        // Draw Curve/Trail
-        ctx.beginPath();
-        ctx.strokeStyle = TRAIL_COLOR;
-        ctx.lineWidth = 3;
-        ctx.setLineDash([5, 5]);
-        ctx.moveTo(50, 50);
-        // Quadratic curve to current pos
-        ctx.quadraticCurveTo(x * 0.5, y, x, y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // Draw Submarine
-        if (gameState.status === "crashed") {
-          drawExplosion(ctx, x, y);
-          // Text
+          drawExplosion(ctx, subX, subY);
           ctx.fillStyle = EXPLOSION_COLOR;
           ctx.font = "bold 64px Rajdhani";
           ctx.textAlign = "center";
@@ -176,9 +154,8 @@ export function GameCanvas({ gameState }: GameCanvasProps) {
           ctx.font = "bold 24px Rajdhani";
           ctx.fillText("CRASHED", width / 2, height / 2 + 40);
         } else {
-          drawSubmarine(ctx, x, y, 0.4); // Angle downwards
+          drawSubmarine(ctx, subX, subY, 0.4);
           
-          // Current Multiplier (Big in center)
           ctx.fillStyle = "#fff";
           ctx.font = "bold 80px Rajdhani";
           ctx.textAlign = "center";
@@ -196,31 +173,47 @@ export function GameCanvas({ gameState }: GameCanvasProps) {
     };
   }, [gameState]);
 
-  // Helper to draw a cute vector submarine
   const drawSubmarine = (ctx: CanvasRenderingContext2D, x: number, y: number, angle: number) => {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
     
-    // Glow
-    ctx.shadowColor = SUB_COLOR;
-    ctx.shadowBlur = 20;
+    ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+    ctx.shadowBlur = 10;
 
-    // Body
-    ctx.fillStyle = SUB_COLOR;
+    // Body (Grey upper half)
+    ctx.fillStyle = "#7f8c8d";
     ctx.beginPath();
-    ctx.ellipse(0, 0, 30, 15, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 35, 12, 0, Math.PI, Math.PI * 2);
     ctx.fill();
 
-    // Cockpit
-    ctx.fillStyle = "#fff";
+    // Body (Red lower half)
+    ctx.fillStyle = "#c0392b";
     ctx.beginPath();
-    ctx.arc(10, -5, 8, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 35, 12, 0, 0, Math.PI);
     ctx.fill();
 
-    // Propeller
-    ctx.fillStyle = "#e67e22";
-    ctx.fillRect(-35, -10, 5, 20);
+    // Tower
+    ctx.fillStyle = "#7f8c8d";
+    ctx.fillRect(-10, -22, 15, 12);
+    
+    // Periscope
+    ctx.strokeStyle = "#2c3e50";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, -22);
+    ctx.lineTo(0, -30);
+    ctx.lineTo(5, -30);
+    ctx.stroke();
+
+    // Propeller tail
+    ctx.fillStyle = "#c0392b";
+    ctx.beginPath();
+    ctx.moveTo(-35, -5);
+    ctx.lineTo(-45, -12);
+    ctx.lineTo(-45, 12);
+    ctx.lineTo(-35, 5);
+    ctx.fill();
 
     ctx.restore();
   };

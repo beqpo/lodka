@@ -86,9 +86,9 @@ export function BettingControls({ gameState, activeBets }: BettingControlsProps)
   return (
     <Card className="p-6 bg-card/50 backdrop-blur-md border-white/10 space-y-6">
       <div className="space-y-4">
-        <div className="flex justify-between items-center text-sm font-medium text-muted-foreground">
-          <span className="flex items-center gap-2"><Coins className="w-4 h-4 text-primary" /> Bet Amount</span>
-          <span>Balance: {balanceData?.balance ?? 0}</span>
+        <div className="flex justify-between items-center text-sm font-medium">
+          <span className="flex items-center gap-2 text-muted-foreground"><Coins className="w-4 h-4 text-primary" /> Bet Amount</span>
+          <span className="text-primary font-bold drop-shadow-[0_0_8px_rgba(241,196,15,0.4)]">Balance: {balanceData?.balance ?? 0}</span>
         </div>
         
         <div className="flex gap-2">
