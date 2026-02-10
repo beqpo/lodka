@@ -24,9 +24,9 @@ export function Header() {
       <div className="flex items-center gap-4">
         {user ? (
           <>
-            <div className="hidden md:flex items-center gap-2 px-4 py-2 bg-card rounded-full border border-white/10 shadow-inner">
+            <div className="hidden md:flex items-center gap-2 px-4 py-2 bg-primary/10 rounded-full border border-primary/20 shadow-[0_0_15px_rgba(241,196,15,0.1)] transition-all hover:bg-primary/20">
               <Wallet className="w-4 h-4 text-primary" />
-              <span className="font-mono font-bold text-primary-foreground">{balanceData?.balance?.toFixed(2) ?? "0.00"}</span>
+              <span className="font-mono font-bold text-primary drop-shadow-[0_0_8px_rgba(241,196,15,0.4)]">{balanceData?.balance?.toFixed(0) ?? "0"}</span>
             </div>
 
             <DropdownMenu>

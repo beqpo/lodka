@@ -44,6 +44,16 @@ export async function registerRoutes(
     res.json({ balance: wallet?.balance ?? 0 });
   });
 
+  // Update Avatar
+  app.post("/api/user/avatar", async (req, res) => {
+    if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
+    const { avatarId } = req.body;
+    if (!avatarId) return res.status(400).json({ message: "Avatar ID required" });
+    const user = req.user as any;
+    const updatedUser = await storage.updateAvatar(user.claims.sub, avatarId);
+    res.json(updatedUser);
+  });
+
   // Place Bet
   app.post(api.games.bet.path, async (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
