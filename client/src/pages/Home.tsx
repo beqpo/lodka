@@ -5,7 +5,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { HistoryRibbon } from "@/components/HistoryRibbon";
 import { Header } from "@/components/Header";
 import { Loader2, WifiOff, Share2 } from "lucide-react";
-import { AvatarSelector } from "@/components/AvatarSelector";
+import { ProfileSettings } from "@/components/ProfileSettings";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -58,7 +58,7 @@ export default function Home() {
                 
                 {/* Social & Profile Section */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <AvatarSelector />
+                  <ProfileSettings />
                   <Card className="bg-card/40 border-white/5 p-6 flex flex-col justify-center items-center text-center space-y-4 backdrop-blur-sm">
                     <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center">
                       <Share2 className="w-6 h-6 text-primary" />

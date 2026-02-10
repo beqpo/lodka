@@ -44,13 +44,13 @@ export async function registerRoutes(
     res.json({ balance: wallet?.balance ?? 0 });
   });
 
-  // Update Avatar
-  app.post("/api/user/avatar", async (req, res) => {
+  // Update Profile Image
+  app.post("/api/user/profile-image", async (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
-    const { avatarId } = req.body;
-    if (!avatarId) return res.status(400).json({ message: "Avatar ID required" });
+    const { profileImageUrl } = req.body;
+    if (!profileImageUrl) return res.status(400).json({ message: "Profile image URL required" });
     const user = req.user as any;
-    const updatedUser = await storage.updateAvatar(user.claims.sub, avatarId);
+    const updatedUser = await storage.updateProfileImage(user.claims.sub, profileImageUrl);
     res.json(updatedUser);
   });
 
