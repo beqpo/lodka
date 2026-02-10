@@ -5,7 +5,7 @@ import { WS_EVENTS, type Game, type Bet } from '@shared/schema';
 
 // Configuration
 const CONFIG = {
-  WAITING_TIME_MS: 8000,
+  WAITING_TIME_MS: 10000,
   TICK_RATE_MS: 100,
   K_GROWTH: 0.00006,
   HOUSE_EDGE: 0.04, // 4% chance to crash instantly? Or just part of algorithm.
