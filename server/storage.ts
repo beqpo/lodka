@@ -31,6 +31,7 @@ export interface IStorage {
   getUserBetForGame(userId: string, gameId: number): Promise<Bet | undefined>;
   cashOutBet(betId: number, multiplier: number, profit: number): Promise<Bet>;
   failActiveBets(gameId: number): Promise<void>;
+  updateAvatar(userId: string, avatarId: string): Promise<User>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -48,6 +49,17 @@ export class DatabaseStorage implements IStorage {
   async createUser(insertUser: UpsertUser): Promise<User> {
     const [user] = await db.insert(users).values(insertUser).returning();
     return user;
+  }
+
+  async updateAvatar(userId: string, avatarId: string): Promise<User> {
+    const [updated] = await db.update(users)
+      .set({ avatarId })
+      .where(eq(users.id, userId))
+      .returning();
+    if (!updated) {
+      throw new Error(`User ${userId} not found`);
+    }
+    return updated;
   }
 
   // Wallet

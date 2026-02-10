@@ -4,10 +4,23 @@ import { BettingControls } from "@/components/BettingControls";
 import { Sidebar } from "@/components/Sidebar";
 import { HistoryRibbon } from "@/components/HistoryRibbon";
 import { Header } from "@/components/Header";
-import { Loader2, WifiOff } from "lucide-react";
+import { Loader2, WifiOff, Share2 } from "lucide-react";
+import { AvatarSelector } from "@/components/AvatarSelector";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Home() {
   const { gameState, activeBets, isConnected } = useGameSocket();
+  const { toast } = useToast();
+
+  const copyInviteLink = () => {
+    navigator.clipboard.writeText(window.location.href);
+    toast({
+      title: "Link Copied",
+      description: "Invite your friends to the dive!",
+    });
+  };
 
   if (!isConnected && !gameState) {
     return (
@@ -42,6 +55,27 @@ export default function Home() {
                   <GameCanvas gameState={gameState} />
                 </div>
                 <HistoryRibbon />
+                
+                {/* Social & Profile Section */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <AvatarSelector />
+                  <Card className="bg-card/40 border-white/5 p-6 flex flex-col justify-center items-center text-center space-y-4 backdrop-blur-sm">
+                    <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center">
+                      <Share2 className="w-6 h-6 text-primary" />
+                    </div>
+                    <div>
+                      <h3 className="font-display font-bold text-lg text-primary uppercase tracking-tight">Multiplayer</h3>
+                      <p className="text-xs text-muted-foreground">This game is live! Invite your crew to play in real-time.</p>
+                    </div>
+                    <Button 
+                      variant="outline" 
+                      className="w-full border-primary/20 text-primary hover:bg-primary/10 font-bold"
+                      onClick={copyInviteLink}
+                    >
+                      COPY INVITE LINK
+                    </Button>
+                  </Card>
+                </div>
               </div>
 
               {/* Controls */}
