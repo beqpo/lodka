@@ -42,8 +42,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    // Replit auth uses email/id, not username usually, but we might store names
-    return undefined; 
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.firstName, username))
+      .limit(1);
+    return user;
   }
 
   async createUser(insertUser: UpsertUser): Promise<User> {

@@ -56,7 +56,7 @@ export function Header() {
           </>
         ) : (
           <Button asChild className="font-bold tracking-wide">
-            <a href="/api/login">LOGIN TO PLAY</a>
+            <a href="/login">LOGIN TO PLAY</a>
           </Button>
         )}
       </div>

@@ -1,8 +1,53 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { ArrowRight, Trophy, Shield, Zap } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Login() {
+  const [nickname, setNickname] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { toast } = useToast();
+
+  const submit = async () => {
+    if (isSubmitting) return;
+
+    const candidate = nickname.trim();
+    if (!candidate) {
+      toast({
+        title: "Nickname required",
+        description: "Enter a nickname to continue.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ nickname: candidate }),
+      });
+
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.message || "Failed to login");
+      }
+
+      window.location.href = "/";
+    } catch (error) {
+      toast({
+        title: "Login failed",
+        description: error instanceof Error ? error.message : "Failed to login",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background flex flex-col md:flex-row relative overflow-hidden">
       {/* Abstract Background Elements */}
@@ -59,19 +104,29 @@ export default function Login() {
             </svg>
           </div>
           <h2 className="text-2xl font-bold text-white mb-2">Welcome Aboard</h2>
-          <p className="text-muted-foreground">Sign in to access the control deck</p>
+          <p className="text-muted-foreground">Enter a nickname to access the control deck</p>
         </div>
 
         <div className="space-y-4">
-          <Button 
-            asChild
-            size="lg" 
+          <Input
+            value={nickname}
+            onChange={(e) => setNickname(e.target.value)}
+            placeholder="Your nickname (e.g. DeepDiver)"
+            className="h-12 bg-background/70 border-white/10"
+            maxLength={24}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") submit();
+            }}
+          />
+
+          <Button
+            size="lg"
             className="w-full h-14 text-lg font-bold bg-white text-black hover:bg-white/90 shadow-lg shadow-white/10"
+            onClick={submit}
+            disabled={isSubmitting}
           >
-            <a href="/api/login">
-              Continue with Replit
-              <ArrowRight className="ml-2 w-5 h-5" />
-            </a>
+            {isSubmitting ? "Connecting..." : "Enter the Game"}
+            <ArrowRight className="ml-2 w-5 h-5" />
           </Button>
           
           <p className="text-xs text-center text-muted-foreground mt-8">

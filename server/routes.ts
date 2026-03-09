@@ -1,11 +1,11 @@
 import type { Express } from "express";
-import { createServer, type Server } from "http";
+import { type Server } from "http";
 import { WebSocketServer } from 'ws';
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { WS_EVENTS } from "@shared/schema";
 import { gameEngine } from "./game";
-import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
+import { getSessionUserId, registerSimpleAuthRoutes, requireAuth, setupSimpleAuth } from "./simpleAuth";
 import { z } from "zod";
 
 export async function registerRoutes(
@@ -13,8 +13,8 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   // Setup Auth FIRST
-  await setupAuth(app);
-  registerAuthRoutes(app);
+  setupSimpleAuth(app);
+  registerSimpleAuthRoutes(app);
 
   // Setup WebSocket
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
@@ -37,35 +37,30 @@ export async function registerRoutes(
   });
 
   // User Balance
-  app.get(api.user.balance.path, async (req, res) => {
-    if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
-    const user = req.user as any;
-    const wallet = await storage.getWallet(user.claims.sub);
+  app.get(api.user.balance.path, requireAuth, async (req, res) => {
+    const userId = getSessionUserId(req)!;
+    const wallet = await storage.getWallet(userId);
     res.json({ balance: wallet?.balance ?? 0 });
   });
 
   // Update Profile Image
-  app.post("/api/user/profile-image", async (req, res) => {
-    if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
+  app.post("/api/user/profile-image", requireAuth, async (req, res) => {
     const { profileImageUrl } = req.body;
     if (!profileImageUrl) return res.status(400).json({ message: "Profile image URL required" });
-    const user = req.user as any;
-    const updatedUser = await storage.updateProfileImage(user.claims.sub, profileImageUrl);
+    const userId = getSessionUserId(req)!;
+    const updatedUser = await storage.updateProfileImage(userId, profileImageUrl);
     res.json(updatedUser);
   });
 
   // Place Bet
-  app.post(api.games.bet.path, async (req, res) => {
-    if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
-    
+  app.post(api.games.bet.path, requireAuth, async (req, res) => {
     if (gameEngine.getStatus() !== 'waiting') {
       return res.status(400).json({ message: "Game is active, cannot bet" });
     }
     
     try {
       const input = api.games.bet.input.parse(req.body);
-      const user = req.user as any;
-      const userId = user.claims.sub;
+      const userId = getSessionUserId(req)!;
       
       const wallet = await storage.getWallet(userId);
       // We are moving to 1:1 units as requested by user.
@@ -106,18 +101,16 @@ export async function registerRoutes(
   });
 
   // Cashout
-  app.post(api.games.cashout.path, async (req, res) => {
-    if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
-    
+  app.post(api.games.cashout.path, requireAuth, async (req, res) => {
     if (gameEngine.getStatus() !== 'flying') {
       return res.status(400).json({ message: "Cannot cashout now" });
     }
     
     try {
       const input = api.games.cashout.input.parse(req.body);
-      const user = req.user as any;
+      const userId = getSessionUserId(req)!;
       
-      const bet = await storage.getUserBetForGame(user.claims.sub, input.gameId);
+      const bet = await storage.getUserBetForGame(userId, input.gameId);
       
       if (!bet || bet.status !== 'active') {
         return res.status(400).json({ message: "No active bet found" });
@@ -130,13 +123,13 @@ export async function registerRoutes(
       const updatedBet = await storage.cashOutBet(bet.id, currentMultiplier, profit);
       
       // Add balance
-      await storage.updateBalance(user.claims.sub, profit);
+      await storage.updateBalance(userId, profit);
 
       // Broadcast cashout
-      const userFull = await storage.getUser(user.claims.sub);
+      const userFull = await storage.getUser(userId);
       gameEngine.emit(WS_EVENTS.CASHOUT, {
         id: updatedBet.id,
-        userId: user.claims.sub,
+        userId,
         username: userFull?.firstName || "You",
         multiplier: currentMultiplier,
         profit
